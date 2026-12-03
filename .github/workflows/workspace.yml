@@ -1,0 +1,12 @@
+# P4-052: workspace path per OS (report path normalization, P4-006).
+name: workspace
+on: workflow_dispatch
+jobs:
+  workspace:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - shell: bash
+        run: echo "WS=$GITHUB_WORKSPACE PWD=$(pwd) RUNNER_OS=$RUNNER_OS RUNNER_ARCH=$RUNNER_ARCH"
