@@ -1,0 +1,50 @@
+# P4-052 spike: artifacts across attempts, jobs of "Re-run failed jobs", runner labels.
+name: spike
+on: workflow_dispatch
+jobs:
+  stable:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p out
+          echo "<testsuite name=\"stable\" tests=\"1\"><testcase classname=\"stable\" name=\"ok attempt ${{ github.run_attempt }}\"/></testsuite>" > out/junit.xml
+          sleep 20
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: junit-stable
+          path: out/junit.xml
+  flaky:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p out
+          if [ "${{ github.run_attempt }}" = "1" ]; then
+            echo "<testsuite name=\"flaky\" tests=\"1\" failures=\"1\"><testcase classname=\"flaky\" name=\"t\"><failure message=\"attempt 1\"/></testcase></testsuite>" > out/junit.xml
+          else
+            echo "<testsuite name=\"flaky\" tests=\"1\"><testcase classname=\"flaky\" name=\"t\"/></testsuite>" > out/junit.xml
+          fi
+          sleep 30
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: junit-flaky
+          path: out/junit.xml
+      - run: test "${{ github.run_attempt }}" != "1"
+  after-flaky:
+    needs: flaky
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "depends on flaky, attempt ${{ github.run_attempt }}"
+  arm:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - run: uname -m
+  windows:
+    runs-on: windows-latest
+    steps:
+      - run: echo windows
+  macos:
+    runs-on: macos-latest
+    steps:
+      - run: uname -m
