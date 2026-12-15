@@ -1,0 +1,51 @@
+# Contrôles du dépôt (chaque workflow a un nom et un déclencheur, le README n'est pas vide),
+# écrits en rapport JUnit et envoyés en artefact (nom `junit-checks`).
+# Tourne aussi deux fois par jour et à la demande, pour que le dépôt produise des runs même sans commit.
+name: junit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "29 6,18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contrôler le dépôt
+        run: |
+          mkdir -p reports
+          out=reports/junit.xml
+          failures=0
+          cases=""
+          add() { # nom, 0 si réussi
+            if [ "$2" = 0 ]; then
+              cases="$cases<testcase classname=\"repo\" name=\"$1\"/>"
+            else
+              cases="$cases<testcase classname=\"repo\" name=\"$1\"><failure message=\"$1\"/></testcase>"
+              failures=$((failures + 1))
+            fi
+          }
+          total=1
+          [ -s README.md ]; add "README.md is not empty" $?
+          for f in .github/workflows/*.yml; do
+            total=$((total + 2))
+            grep -q '^name:' "$f"; add "$f has a name" $?
+            grep -q '^on:' "$f"; add "$f has a trigger" $?
+          done
+          echo "<testsuite name=\"repo\" tests=\"$total\" failures=\"$failures\">$cases</testsuite>" > "$out"
+          cat "$out"
+          test "$failures" = 0
+      - name: Envoyer le rapport
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-checks
+          path: reports/junit.xml
